@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Focus Zone Timer</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Syne:wght@700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --card: #1c2128;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #7d8590;
+
+    --focus:  #f78166;
+    --short:  #3fb950;
+    --long:   #58a6ff;
+    --accent: #f78166;
+
+    --ring-size: 240px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* BG MESH */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 50% at 50% -10%, rgba(247,129,102,0.1) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 30% at 90% 90%, rgba(88,166,255,0.06) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 36px 16px 60px;
+    width: 100%;
+    flex: 1;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+
+  .header-eyebrow {
+    font-family: 'Fira Code', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.25em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .header-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(1.8rem, 5vw, 2.6rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--text);
+  }
+
+  .header-title span { color: var(--focus); }
+
+  /* ── MODE TABS ── */
+  .mode-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 36px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 6px;
+  }
+
+  .mode-tab {
+    font-family: 'Fira Code', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    padding: 10px 8px;
+    border-radius: 10px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.25s;
+    text-align: center;
+    line-height: 1.4;
+  }
+
+  .mode-tab .tab-icon { display: block; font-size: 1.1rem; margin-bottom: 2px; }
+  .mode-tab .tab-label { display: block; }
+  .mode-tab .tab-mins { display: block; font-size: 0.6rem; opacity: 0.6; margin-top: 1px; }
+
+  .mode-tab.active[data-mode="focus"] { background: rgba(247,129,102,0.15); color: var(--focus); }
+  .mode-tab.active[data-mode="short"] { background: rgba(63,185,80,0.15);  color: var(--short); }
+  .mode-tab.active[data-mode="long"]  { background: rgba(88,166,255,0.15); color: var(--long);  }
+
+  /* ── TIMER RING ── */
+  .ring-wrap {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 32px;
+    position: relative;
+  }
+
+  .ring-container {
+    position: relative;
+    width: var(--ring-size);
+    height: var(--ring-size);
+  }
+
+  .ring-svg {
+    width: 100%; height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .ring-track {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 6;
+  }
+
+  .ring-progress {
+    fill: none;
+    stroke: var(--focus);
+    stroke-width: 6;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear, stroke 0.4s;
+  }
+
+  .ring-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ring-time {
+    font-family: 'Fira Code', monospace;
+    font-size: clamp(2.8rem, 8vw, 3.6rem);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  .ring-label {
+    font-size: 0.72rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-top: 6px;
+  }
+
+  .ring-session {
+    font-family: 'Fira Code', monospace;
+    font-size: 0.62rem;
+    color: var(--focus);
+    margin-top: 4px;
+    letter-spacing: 0.08em;
+  }
+
+  /* ── CONTROLS ── */
+  .controls {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-bottom: 32px;
+  }
+
+  .btn-ctrl {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 14px 36px;
+    border-radius: 12px;
+    border: none;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s, opacity 0.2s;
+  }
+
+  .btn-ctrl:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+  .btn-ctrl:active { transform: translateY(0); }
+
+  .btn-start {
+    background: var(--focus);
+    color: white;
+    min-width: 140px;
+  }
+
+  .btn-start.running { background: #3d444d; color: var(--text); }
+  .btn-start.short   { background: var(--short); }
+  .btn-start.long    { background: var(--long); color: #0d1117; }
+
+  .btn-reset {
+    background: var(--card);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 14px 20px;
+  }
+  .btn-reset:hover { color: var(--text); border-color: var(--text); }
+
+  /* ── CUSTOM TIME ── */
+  .custom-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 24px;
+  }
+
+  .custom-label {
+    font-family: 'Fira Code', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  .custom-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+  }
+
+  .custom-input-wrap { display: flex; flex-direction: column; gap: 4px; }
+
+  .custom-input-wrap label {
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+  }
+
+  .custom-input {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Fira Code', monospace;
+    font-size: 1rem;
+    padding: 10px 12px;
+    text-align: center;
+    transition: border-color 0.2s;
+    width: 100%;
+  }
+
+  .custom-input:focus {
+    outline: none;
+    border-color: var(--focus);
+  }
+
+  /* remove number arrows */
+  .custom-input::-webkit-inner-spin-button,
+  .custom-input::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+  .btn-apply {
+    font-family: 'Fira Code', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    padding: 10px;
+    background: rgba(247,129,102,0.12);
+    color: var(--focus);
+    border: 1px solid rgba(247,129,102,0.3);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.2s;
+    margin-top: 12px;
+    width: 100%;
+  }
+  .btn-apply:hover { background: rgba(247,129,102,0.22); }
+
+  /* ── AMBIENT SOUND ── */
+  .ambient-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 24px;
+  }
+
+  .ambient-label {
+    font-family: 'Fira Code', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  .sound-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  .sound-btn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 6px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .sound-btn:hover { border-color: var(--focus); }
+
+  .sound-btn.active {
+    background: rgba(247,129,102,0.1);
+    border-color: var(--focus);
+  }
+
+  .sound-icon { font-size: 1.4rem; }
+
+  .sound-name {
+    font-family: 'Fira Code', monospace;
+    font-size: 0.58rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  .sound-btn.active .sound-name { color: var(--focus); }
+
+  /* ── SESSION HISTORY ── */
+  .history-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+  }
+
+  .history-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+
+  .history-label {
+    font-family: 'Fira Code', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .btn-clear-hist {
+    font-family: 'Fira Code', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+    transition: color 0.2s;
+  }
+  .btn-clear-hist:hover { color: var(--focus); }
+
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+
+  .history-list::-webkit-scrollbar { width: 3px; }
+  .history-list::-webkit-scrollbar-track { background: transparent; }
+  .history-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .history-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    background: var(--card);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    animation: slideIn 0.3s ease;
+  }
+
+  .hist-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .hist-info { flex: 1; }
+
+  .hist-type {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .hist-time {
+    font-family: 'Fira Code', monospace;
+    font-size: 0.62rem;
+    color: var(--muted);
+    margin-top: 1px;
+  }
+
+  .hist-dur {
+    font-family: 'Fira Code', monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+
+  .history-empty {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.8rem;
+    padding: 20px 0;
+    font-style: italic;
+  }
+
+  /* STREAK ROW */
+  .streak-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+
+  .streak-card {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    text-align: center;
+  }
+
+  .streak-val {
+    font-family: 'Fira Code', monospace;
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  .streak-lbl {
+    font-size: 0.62rem;
+    color: var(--muted);
+    margin-top: 4px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* NOTIFICATION BANNER */
+  .notif {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 24px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text);
+    z-index: 100;
+    transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1);
+    white-space: nowrap;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  }
+
+  .notif.show { transform: translateX(-50%) translateY(0); }
+
+  /* ANIMATIONS */
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-10px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  @keyframes ringPulse {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.6; }
+  }
+
+  .ring-progress.pulsing { animation: ringPulse 1.5s ease infinite; }
+
+  /* RESPONSIVE */
+  @media (max-width: 480px) {
+    .sound-grid { grid-template-columns: repeat(4, 1fr); }
+    .custom-grid { grid-template-columns: 1fr 1fr 1fr; }
+    :root { --ring-size: 200px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- HEADER -->
+  <div class="header">
+    <p class="header-eyebrow"></p>
+    <h1 class="header-title">Focus <span>Zone</span></h1>
+  </div>
+
+  <!-- MODE TABS -->
+  <div class="mode-tabs">
+    <button class="mode-tab active" data-mode="focus">
+      <span class="tab-icon">🎯</span>
+      <span class="tab-label">Focus</span>
+      <span class="tab-mins" id="focusTabMins">25 min</span>
+    </button>
+    <button class="mode-tab" data-mode="short">
+      <span class="tab-icon">☕</span>
+      <span class="tab-label">Short Break</span>
+      <span class="tab-mins" id="shortTabMins">5 min</span>
+    </button>
+    <button class="mode-tab" data-mode="long">
+      <span class="tab-icon">🌿</span>
+      <span class="tab-label">Long Break</span>
+      <span class="tab-mins" id="longTabMins">15 min</span>
+    </button>
+  </div>
+
+  <!-- TIMER RING -->
+  <div class="ring-wrap">
+    <div class="ring-container">
+      <svg class="ring-svg" viewBox="0 0 240 240">
+        <circle class="ring-track" cx="120" cy="120" r="108"/>
+        <circle class="ring-progress" id="ringProgress" cx="120" cy="120" r="108"/>
+      </svg>
+      <div class="ring-center">
+        <div class="ring-time" id="ringTime">25:00</div>
+        <div class="ring-label" id="ringLabel">FOCUS SESSION</div>
+        <div class="ring-session" id="ringSession">Session #1</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="controls">
+    <button class="btn-ctrl btn-start" id="btnStart">▶ Start</button>
+    <button class="btn-ctrl btn-reset" id="btnReset">↺</button>
+  </div>
+
+  <!-- STREAK ROW -->
+  <div class="streak-row">
+    <div class="streak-card">
+      <div class="streak-val" id="todaySessions">0</div>
+      <div class="streak-lbl">Today</div>
+    </div>
+    <div class="streak-card">
+      <div class="streak-val" id="totalMinutes">0</div>
+      <div class="streak-lbl">Total Mins</div>
+    </div>
+    <div class="streak-card">
+      <div class="streak-val" id="streakDays">0</div>
+      <div class="streak-lbl">Day Streak 🔥</div>
+    </div>
+  </div>
+
+  <!-- CUSTOM TIME -->
+  <div class="custom-wrap">
+    <div class="custom-label">⚙ Custom Durations (minutes)</div>
+    <div class="custom-grid">
+      <div class="custom-input-wrap">
+        <label>Focus</label>
+        <input type="number" class="custom-input" id="customFocus" value="25" min="1" max="120">
+      </div>
+      <div class="custom-input-wrap">
+        <label>Short Break</label>
+        <input type="number" class="custom-input" id="customShort" value="5" min="1" max="60">
+      </div>
+      <div class="custom-input-wrap">
+        <label>Long Break</label>
+        <input type="number" class="custom-input" id="customLong" value="15" min="1" max="60">
+      </div>
+    </div>
+    <button class="btn-apply" id="btnApply">Apply Custom Durations</button>
+  </div>
+
+  <!-- AMBIENT SOUND -->
+  <div class="ambient-wrap">
+    <div class="ambient-label">🎵 Ambient Sound</div>
+    <div class="sound-grid">
+      <div class="sound-btn" data-sound="none">
+        <span class="sound-icon">🔇</span>
+        <span class="sound-name">None</span>
+      </div>
+      <div class="sound-btn" data-sound="rain">
+        <span class="sound-icon">🌧</span>
+        <span class="sound-name">Rain</span>
+      </div>
+      <div class="sound-btn" data-sound="coffee">
+        <span class="sound-icon">☕</span>
+        <span class="sound-name">Café</span>
+      </div>
+      <div class="sound-btn" data-sound="forest">
+        <span class="sound-icon">🌲</span>
+        <span class="sound-name">Forest</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- SESSION HISTORY -->
+  <div class="history-wrap">
+    <div class="history-header">
+      <div class="history-label">📋 Session History</div>
+      <button class="btn-clear-hist" id="btnClearHist">Clear</button>
+    </div>
+    <div class="history-list" id="historyList">
+      <div class="history-empty">No sessions yet. Start focusing! 🎯</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- NOTIFICATION -->
+<div class="notif" id="notif">🎉 Session complete!</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+<script>
+// ── CONFIG
+const MODES = {
+  focus: { label: 'FOCUS SESSION',  color: '#f78166', emoji: '🎯' },
+  short: { label: 'SHORT BREAK',    color: '#3fb950', emoji: '☕' },
+  long:  { label: 'LONG BREAK',     color: '#58a6ff', emoji: '🌿' },
+};
+
+let durations = {
+  focus: 25 * 60,
+  short: 5  * 60,
+  long:  15 * 60,
+};
+
+// ── STATE
+let mode        = 'focus';
+let timeLeft    = durations.focus;
+let totalTime   = durations.focus;
+let running     = false;
+let interval    = null;
+let sessionNum  = 1;
+let activeSound = 'none';
+let audioCtx    = null;
+let soundNode   = null;
+
+// ── STATS (localStorage)
+let stats = JSON.parse(localStorage.getItem('focusStats') || '{"today":0,"total":0,"lastDate":"","streak":0}');
+checkStreak();
+
+// ── DOM
+const ringTime    = document.getElementById('ringTime');
+const ringLabel   = document.getElementById('ringLabel');
+const ringSession = document.getElementById('ringSession');
+const ringProg    = document.getElementById('ringProgress');
+const btnStart    = document.getElementById('btnStart');
+const btnReset    = document.getElementById('btnReset');
+const notif       = document.getElementById('notif');
+const histList    = document.getElementById('historyList');
+
+// ── RING SETUP
+const RADIUS = 108;
+const CIRCUM = 2 * Math.PI * RADIUS;
+ringProg.style.strokeDasharray  = CIRCUM;
+ringProg.style.strokeDashoffset = 0;
+
+// ── RENDER TIME
+function fmt(s) {
+  const m = Math.floor(s / 60);
+  return `${String(m).padStart(2,'0')}:${String(s % 60).padStart(2,'0')}`;
+}
+
+function updateRing() {
+  const pct = timeLeft / totalTime;
+  const offset = CIRCUM * (1 - pct);
+  ringProg.style.strokeDashoffset = offset;
+  ringProg.style.stroke = MODES[mode].color;
+  ringTime.textContent = fmt(timeLeft);
+
+  // Pulse when <= 10s
+  if (timeLeft <= 10 && running) {
+    ringProg.classList.add('pulsing');
+  } else {
+    ringProg.classList.remove('pulsing');
+  }
+}
+
+function setMode(m) {
+  mode = m;
+  timeLeft  = durations[m];
+  totalTime = durations[m];
+  stopTimer();
+  updateRing();
+  ringLabel.textContent = MODES[m].label;
+  ringLabel.style.color = MODES[m].color;
+  ringSession.style.color = MODES[m].color;
+
+  // Start button color
+  btnStart.className = 'btn-ctrl btn-start';
+  if (m === 'short') btnStart.classList.add('short');
+  if (m === 'long')  btnStart.classList.add('long');
+
+  // Tab active
+  document.querySelectorAll('.mode-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.mode === m);
+  });
+
+  // Update page title
+  document.title = `${fmt(timeLeft)} · Focus Zone`;
+}
+
+// ── TIMER
+function startTimer() {
+  running = true;
+  btnStart.textContent = '⏸ Pause';
+  btnStart.classList.add('running');
+  interval = setInterval(() => {
+    timeLeft--;
+    updateRing();
+    document.title = `${fmt(timeLeft)} · Focus Zone`;
+    if (timeLeft <= 0) onComplete();
+  }, 1000);
+}
+
+function stopTimer() {
+  running = false;
+  clearInterval(interval);
+  btnStart.textContent = '▶ Start';
+  btnStart.classList.remove('running');
+  document.title = 'Focus Zone';
+}
+
+function resetTimer() {
+  stopTimer();
+  timeLeft = durations[mode];
+  totalTime = durations[mode];
+  updateRing();
+  document.title = 'Focus Zone';
+}
+
+function onComplete() {
+  stopTimer();
+  playAlertSound();
+  addToHistory();
+  if (mode === 'focus') {
+    updateStats();
+    showNotif(`🎯 Focus session done! Take a break.`);
+    sessionNum++;
+    ringSession.textContent = `Session #${sessionNum}`;
+    // Auto suggest break
+    setTimeout(() => setMode('short'), 1500);
+  } else {
+    showNotif(`✅ Break over! Time to focus.`);
+    setTimeout(() => setMode('focus'), 1500);
+  }
+}
+
+// ── STATS
+function checkStreak() {
+  const today = new Date().toDateString();
+  const yesterday = new Date(Date.now() - 86400000).toDateString();
+  if (stats.lastDate !== today && stats.lastDate !== yesterday) {
+    stats.streak = 0;
+  }
+  renderStats();
+}
+function updateStats() {
+  const today = new Date().toDateString();
+  if (stats.lastDate !== today) {
+    stats.today = 0;
+    if (stats.lastDate === new Date(Date.now() - 86400000).toDateString()) {
+      stats.streak++;
+    } else {
+      stats.streak = 1;
+    }
+    stats.lastDate = today;
+  }
+  stats.today++;
+  stats.total += Math.floor(durations.focus / 60);
+  localStorage.setItem('focusStats', JSON.stringify(stats));
+  renderStats();
+}
+
+function renderStats() {
+  document.getElementById('todaySessions').textContent = stats.today;
+  document.getElementById('totalMinutes').textContent  = stats.total;
+  document.getElementById('streakDays').textContent    = stats.streak;
+}
+
+// ── HISTORY
+let history = JSON.parse(localStorage.getItem('focusHistory') || '[]');
+
+function addToHistory() {
+  const entry = {
+    mode,
+    label: MODES[mode].label,
+    emoji: MODES[mode].emoji,
+    color: MODES[mode].color,
+    dur: Math.floor(durations[mode] / 60),
+    time: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}),
+    date: new Date().toLocaleDateString(),
+  };
+  history.unshift(entry);
+  if (history.length > 20) history.pop();
+  localStorage.setItem('focusHistory', JSON.stringify(history));
+  renderHistory();
+}
+
+function renderHistory() {
+  if (!history.length) {
+    histList.innerHTML = '<div class="history-empty">No sessions yet. Start focusing! 🎯</div>';
+    return;
+  }
+  histList.innerHTML = history.map(h => `
+    <div class="history-item">
+      <div class="hist-dot" style="background:${h.color}"></div>
+      <div class="hist-info">
+        <div class="hist-type">${h.emoji} ${h.label}</div>
+        <div class="hist-time">${h.date} · ${h.time}</div>
+      </div>
+      <div class="hist-dur">${h.dur}m</div>
+    </div>
+  `).join('');
+}
+
+// ── SOUND (Web Audio API — synthetic ambient)
+function startAmbientSound(type) {
+  stopAmbientSound();
+  if (type === 'none') return;
+
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  if (type === 'rain') {
+    // White noise (rain)
+    const bufferSize = audioCtx.sampleRate * 2;
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const gain = audioCtx.createGain();
+    gain.gain.value = 0.08;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 1200;
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    source.start();
+    soundNode = source;
+
+  } else if (type === 'coffee') {
+    // Layered noise + low hum (café ambience)
+    const bufferSize = audioCtx.sampleRate * 2;
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const gain = audioCtx.createGain();
+    gain.gain.value = 0.04;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 800;
+    filter.Q.value = 0.5;
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    source.start();
+    soundNode = source;
+
+  } else if (type === 'forest') {
+    // High-pass filtered noise (birds/wind)
+    const bufferSize = audioCtx.sampleRate * 2;
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const gain = audioCtx.createGain();
+    gain.gain.value = 0.035;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 2000;
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    source.start();
+    soundNode = source;
+  }
+}
+
+function stopAmbientSound() {
+  if (soundNode) { try { soundNode.stop(); } catch(e){} soundNode = null; }
+  if (audioCtx)  { try { audioCtx.close();  } catch(e){} audioCtx = null; }
+}
+
+function playAlertSound() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  [0, 0.3, 0.6].forEach(delay => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.frequency.value = 880;
+    osc.type = 'sine';
+    gain.gain.setValueAtTime(0, ctx.currentTime + delay);
+    gain.gain.linearRampToValueAtTime(0.3, ctx.currentTime + delay + 0.05);
+    gain.gain.linearRampToValueAtTime(0, ctx.currentTime + delay + 0.3);
+    osc.start(ctx.currentTime + delay);
+    osc.stop(ctx.currentTime + delay + 0.35);
+  });
+}
+
+// ── NOTIFICATION
+let notifTimeout;
+function showNotif(msg) {
+  notif.textContent = msg;
+  notif.classList.add('show');
+  clearTimeout(notifTimeout);
+  notifTimeout = setTimeout(() => notif.classList.remove('show'), 3500);
+}
+
+// ── EVENT LISTENERS
+
+// Start/Pause
+btnStart.addEventListener('click', () => {
+  if (running) { stopTimer(); }
+  else { startTimer(); }
+});
+
+// Reset
+btnReset.addEventListener('click', resetTimer);
+
+// Mode tabs
+document.querySelectorAll('.mode-tab').forEach(tab => {
+  tab.addEventListener('click', () => setMode(tab.dataset.mode));
+});
+
+// Apply custom
+document.getElementById('btnApply').addEventListener('click', () => {
+  const f = parseInt(document.getElementById('customFocus').value) || 25;
+  const s = parseInt(document.getElementById('customShort').value) || 5;
+  const l = parseInt(document.getElementById('customLong').value)  || 15;
+  durations.focus = Math.min(120, Math.max(1, f)) * 60;
+  durations.short = Math.min(60,  Math.max(1, s)) * 60;
+  durations.long  = Math.min(60,  Math.max(1, l)) * 60;
+  document.getElementById('focusTabMins').textContent = `${Math.floor(durations.focus/60)} min`;
+  document.getElementById('shortTabMins').textContent = `${Math.floor(durations.short/60)} min`;
+  document.getElementById('longTabMins').textContent  = `${Math.floor(durations.long/60)} min`;
+  setMode(mode);
+  showNotif('✅ Durations updated!');
+});
+
+// Sound buttons
+document.querySelectorAll('.sound-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.sound-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeSound = btn.dataset.sound;
+    if (running) startAmbientSound(activeSound);
+    else stopAmbientSound();
+  });
+});
+
+// Clear history
+document.getElementById('btnClearHist').addEventListener('click', () => {
+  history = [];
+  localStorage.removeItem('focusHistory');
+  renderHistory();
+  showNotif('🗑 History cleared');
+});
+
+// Keyboard shortcut: Space = start/pause
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' && e.target.tagName !== 'INPUT') {
+    e.preventDefault();
+    btnStart.click();
+  }
+  if (e.code === 'KeyR' && e.target.tagName !== 'INPUT') resetTimer();
+});
+
+// ── INIT
+setMode('focus');
+renderHistory();
+renderStats();
+updateRing();
+</script>
+</body>
+</html>
